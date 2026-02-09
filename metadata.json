@@ -1,0 +1,9 @@
+
+{
+  "name": "Kai Care",
+  "description": "A high-end AI customer support agent that provides real-time guidance via voice and screen sharing using Gemini 2.5 Live API.",
+  "requestFramePermissions": [
+    "microphone",
+    "display-capture"
+  ]
+}
