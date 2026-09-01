@@ -66,8 +66,12 @@ const LiveSession: React.FC<LiveSessionProps> = ({ voice, onExit }) => {
 
   const startSession = async () => {
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-      
+      const tokenRes = await fetch('/api/token', { method: 'POST' });
+      if (!tokenRes.ok) throw new Error('Could not start a session right now. Please try again shortly.');
+      const { token } = await tokenRes.json();
+
+      const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1alpha' } });
+
       audioOutContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
       audioInContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
 
