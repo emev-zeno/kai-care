@@ -254,6 +254,7 @@ async function stop(message = 'Conversation ended. Tap Start to talk again.') {
 }
 async function start() {
   if (active()) { await stop(); return; }
+  $('.assistant-panel')?.scrollIntoView?.({block: 'start', behavior: 'smooth'});
   const myGeneration = ++generation;
   conversationHistory = []; userText = ''; modelText = ''; userBubble = null; modelBubble = null;
   reconnectCount = 0; turnFinished = true; connecting = true;
