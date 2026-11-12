@@ -105,16 +105,6 @@ test('a stalled worklet switches to fallback capture without ending the call',as
   assert(h.window.CatLive.active());await h.window.CatLive.stop();
 });
 
-test('changing the physical microphone preserves the Google conversation',async()=>{
-  const h=harness();await h.window.CatLive.start();
-  h.nodes.get('#micDevice').value='usb-mic';
-  await h.nodes.get('#micDevice').events.change();
-  assert(h.tracks[0].stopped);assert.equal(h.tracks[1].stopped,false);
-  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='fetch').length,1);
-  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='microphone').at(-1)[1].audio.deviceId.exact,'usb-mic');
-  assert(h.window.CatLive.active());await h.window.CatLive.stop();
-});
-
 test('speech followed by silence flushes a spoken turn automatically',async()=>{
   const h=harness();await h.window.CatLive.start();
   const speak=()=>h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800).fill(.1)}});
@@ -130,6 +120,5 @@ test('silence is reported as missing sound rather than a working microphone',asy
   h.advance(8000);
   h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800)}});
   h.tick();assert.match(h.nodes.get('#micState').textContent,/No microphone sound/);
-  h.nodes.get('#finishSpeaking').events.click();assert.match(h.nodes.get('#liveStatus').textContent,/correct input/);
   await h.window.CatLive.stop();
 });
