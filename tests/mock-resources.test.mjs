@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {extractPublicText, lookupResource, isResourceTopic} from '../lib/wa-resources.ts';
+import {extractPublicText, lookupResource, isResourceTopic} from '../lib/wa-resources.js';
 import {createResourceHandler} from '../api/mock-resources.ts';
 
 function response() {return {code:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};}
