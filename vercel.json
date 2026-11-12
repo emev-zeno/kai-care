@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/mock", "destination": "/mock/index.html" },
+    { "source": "/mock/", "destination": "/mock/index.html" }
+  ]
+}

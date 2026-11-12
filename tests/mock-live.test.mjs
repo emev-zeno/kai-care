@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+function harness() {
+  const nodes=new Map(),contexts=[],calls=[],tracks=[{enabled:true,stopped:false,stop(){this.stopped=true;}}];
+  let callbacks,connection,closed=false;
+  function element(){return {textContent:'',children:[],events:{},classList:{toggle(){}},append(n){this.children.push(n);},addEventListener(n,f){this.events[n]=f;},setAttribute(){}};}
+  const document={querySelector(s){if(!nodes.has(s))nodes.set(s,element());return nodes.get(s);},createElement:element};
+  document.querySelector('#model').textContent='323';
+  class AC {
+    constructor({sampleRate}){this.sampleRate=sampleRate;this.state='suspended';this.currentTime=0;this.destination={};contexts.push(this);}
+    async resume(){calls.push('resume');this.state='running';}
+    async close(){this.state='closed';}
+    createMediaStreamSource(){return {connect(){},disconnect(){}};}
+    createScriptProcessor(){this.processor={connect(){},disconnect(){},onaudioprocess:null};return this.processor;}
+    createGain(){return {gain:{},connect(){},disconnect(){}};}
+    createBuffer(channels,len,rate){return {duration:len/rate,getChannelData(){return new Float32Array(len);}};}
+    createBufferSource(){return {connect(){},start(){calls.push('audio');},stop(){calls.push('stopAudio');}};}
+  }
+  const window={AudioContext:AC,addEventListener(){}};
+  const sdk={GoogleGenAI:class {constructor(){}live={connect:async options=>{callbacks=options.callbacks;connection={sendClientContent(v){calls.push(['text',v]);},sendRealtimeInput(v){calls.push(['input',v]);},close(){closed=true;}};return connection;}};}};
+  const context=vm.createContext({document,window,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>tracks,getAudioTracks:()=>tracks})}},fetch:async(url,options)=>{calls.push(['fetch',url,JSON.parse(options.body)]);return {ok:true,json:async()=>({token:'ephemeral-test',model:'test',apiVersion:'v1alpha',config:{}})};},AbortSignal,atob,btoa,setTimeout,clearTimeout,__sdk:sdk});
+  const code=fs.readFileSync(new URL('../public/mock/live-voice.js',import.meta.url),'utf8').replace("import('https://esm.sh/@google/genai@1.40.0')",'Promise.resolve(__sdk)');
+  vm.runInContext(code,context);
+  return {window,nodes,contexts,calls,tracks,get callbacks(){return callbacks;},get closed(){return closed;}};
+}
+
+test('live voice unlocks speaker, carries product context, streams and cleans up',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  assert(h.window.CatLive.active());
+  assert.deepEqual(h.calls.slice(0,2),['resume','resume']);
+  assert.equal(h.calls.find(c=>Array.isArray(c)&&c[0]==='fetch')[2].product,'323');
+  h.contexts[1].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([-.5,0,.5])}});
+  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'&&c[1].audio.mimeType==='audio/pcm;rate=16000'));
+  h.callbacks.onmessage({serverContent:{modelTurn:{parts:[{inlineData:{data:'AAA=',mimeType:'audio/pcm;rate=24000'}}]},outputTranscription:{text:'G’day!'}}});
+  assert(h.calls.includes('audio'));
+  assert(h.nodes.get('#conversation').children.length>0);
+  h.callbacks.onmessage({serverContent:{interrupted:true}});assert(h.calls.includes('stopAudio'));
+  h.nodes.get('#liveMute').events.click();assert.equal(h.tracks[0].enabled,false);
+  assert(h.window.CatLive.sendText('I need a fuel filter'));
+  await h.window.CatLive.stop();assert(h.closed);assert(h.tracks[0].stopped);
+  assert(h.contexts.every(c=>c.state==='closed'));assert(!h.window.CatLive.active());
+});

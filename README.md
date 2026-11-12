@@ -18,3 +18,13 @@ View your app in AI Studio: https://ai.studio/apps/drive/1pBf_3Zs2RyF4UfjKbs8ynw
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+## William Adams voice concept
+
+The CAT-inspired concept is served at `/mock` and `/mock/`. Each example QR carries its product and asset ID. Google Gemini Live uses the same Kore voice as KaiCare, with a separate machine-support prompt and `/api/mock-token` endpoint using the existing server-side `GEMINI_API_KEY`.
+
+Tap **Start voice conversation**, allow the microphone, and speak naturally. You can interrupt, mute the microphone, type during a session, or end it. Sessions stop after 10 minutes. Microphone audio is streamed to Google; the page keeps the transcript in memory only.
+
+Parts links are scoped to William Adams Australia. The prototype cannot verify live stock, prices or serial-number fitment. Before starting a live session, text interactions use the scripted demonstration.
+
+Build with `npm run build`. On Node 24+, run `node --test tests/mock-*.test.mjs` for token scoping, playback, microphone lifecycle and transcript checks.
+
