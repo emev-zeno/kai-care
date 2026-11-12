@@ -8,6 +8,7 @@ let connectionId = 0, reconnectCount = 0, reconnecting = false, errorTimer = nul
 let conversationHistory = [];
 let micWatchdog = null, lastPacketAt = 0, lastSoundAt = 0, captureStartedAt = 0;
 let workletLoaded = false, captureFallback = false, lastVoiceAt = 0, voicedMs = 0;
+const pendingTools = new Map();
 const playing = new Set();
 const $ = s => document.querySelector(s);
 const status = text => { $('#liveStatus').textContent = text; };
@@ -135,7 +136,31 @@ function rememberTurn() {
   conversationHistory = conversationHistory.slice(-20);
   userText = ''; modelText = ''; userBubble = null; modelBubble = null;
 }
+function cancelTools(ids = [...pendingTools.keys()]) {
+  for (const id of ids) { pendingTools.get(id)?.abort(); pendingTools.delete(id); }
+}
+async function handleTools(calls, myGeneration, myConnection) {
+  const responses = await Promise.all(calls.map(async call => {
+    const controller = new AbortController(); pendingTools.set(call.id, controller);
+    try {
+      if (!window.WAResources) throw new Error('The resource connection is unavailable. Please refresh this page.');
+      let result;
+      if (call.name === 'lookup_william_adams') result = await window.WAResources.lookup(call.args?.topic, {signal: controller.signal});
+      else if (call.name === 'prepare_service_enquiry') result = window.WAResources.prepareEnquiry(call.args || {});
+      else throw new Error('That action is not supported by this demo.');
+      return {id: call.id, name: call.name, response: {result}};
+    } catch (error) {
+      if (controller.signal.aborted) return null;
+      return {id: call.id, name: call.name, response: {error: error.message || 'Resource lookup failed. Do not claim it succeeded.'}};
+    } finally { if (pendingTools.get(call.id) === controller) pendingTools.delete(call.id); }
+  }));
+  if (myGeneration !== generation || myConnection !== connectionId || !session) return;
+  const completed = responses.filter(Boolean);
+  if (completed.length) { try { session.sendToolResponse({functionResponses: completed}); } catch { void reconnect(myGeneration); } }
+}
 function receive(message) {
+  if (message.toolCallCancellation?.ids) cancelTools(message.toolCallCancellation.ids);
+  if (message.toolCall?.functionCalls?.length) void handleTools(message.toolCall.functionCalls, generation, connectionId);
   const content = message.serverContent;
   if (!content) return;
   if (content.interrupted) { stopAudio(); turnFinished = true; rememberTurn(); listening(); }
@@ -183,7 +208,7 @@ async function openSession(myGeneration) {
 async function reconnect(myGeneration) {
   if (myGeneration !== generation || reconnecting) return;
   if (++reconnectCount > 2) { await stop('The voice service is having trouble reconnecting. Tap Start to try again.'); return; }
-  reconnecting = true; connecting = true; clearTimeout(errorTimer); connectionId++;
+  reconnecting = true; connecting = true; clearTimeout(errorTimer); cancelTools(); connectionId++;
   const oldSession = session; session = null;
   try { oldSession?.close(); } catch {}
   stopAudio(); turnFinished = true; rememberTurn(); renderState();
@@ -207,7 +232,7 @@ async function reconnect(myGeneration) {
   }
 }
 async function stop(message = 'Conversation ended. Tap Start to talk again.') {
-  generation++; connectionId++; reconnecting = false; connecting = false; clearTimeout(timer); clearTimeout(errorTimer);
+  generation++; connectionId++; reconnecting = false; connecting = false; clearTimeout(timer); clearTimeout(errorTimer); cancelTools();
   const oldSession = session; session = null;
   disconnectCapture();
   stream?.getTracks().forEach(track => track.stop()); stream = null;

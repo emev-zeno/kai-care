@@ -30,5 +30,11 @@ Speech followed by silence sends the question automatically. Stalled capture rec
 
 Parts links are scoped to William Adams Australia. The prototype cannot verify live stock, prices or serial-number fitment. Before starting a live session, text interactions use the scripted demonstration.
 
+### Public resource connection
+
+The voice assistant can now call `/api/mock-resources` to retrieve fixed, public William Adams pages for parts/filters, service, S·O·S, VisionLink, equipment and Cat Central. Source cards show the relevant dealer link, public-page retrieval time and the information available. Pages are cached for five minutes; if retrieval fails, a dated reviewed reference is clearly labelled. No arbitrary URL fetching, account login, private telemetry or live fitment/stock/pricing API is provided.
+
+Ask “What oil sampling support does William Adams offer?” or “Show me the service support options.” Resource shortcuts also work without starting voice. The assistant can prepare an editable, local service-enquiry draft and a link to the actual William Adams form. Nothing is submitted automatically. Serial numbers and warning codes are retained only when present in the operator’s chat.
+
 Build with `npm run build`. On Node 24+, run `node --test tests/mock-*.test.mjs` for token scoping, playback, microphone lifecycle and transcript checks.
 

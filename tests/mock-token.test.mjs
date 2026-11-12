@@ -19,6 +19,8 @@ test('mock tokens scope Google voice to the selected machine and William Adams',
     assert.equal(minted.liveConnectConstraints.config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Kore');
     assert.deepEqual(minted.liveConnectConstraints.config.inputAudioTranscription,{});
     assert.deepEqual(minted.liveConnectConstraints.config.outputAudioTranscription,{});
+    assert.deepEqual(minted.liveConnectConstraints.config.tools[0].functionDeclarations.map(t=>t.name),['lookup_william_adams','prepare_service_enquiry']);
+    assert.match(minted.liveConnectConstraints.config.systemInstruction,/never claim an enquiry, order or booking has been sent/i);
     assert(Date.parse(minted.expireTime)-Date.now()<=600000);
     const denied=response();await handler({method:'POST',headers:{origin:'https://other.example'},body:{}},denied);assert.equal(denied.code,403);
     const invalid=response();await handler({method:'POST',headers:{},body:'null'},invalid);assert.equal(invalid.code,400);

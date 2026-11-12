@@ -13,7 +13,11 @@ A product-specific sticker opens a browser page with a model and example asset l
 
 These are fictional demo labels, not registered machines or serial numbers. The current implementation selects its example context from the product parameter; it is not connected to a real asset registry. Both models have the same conversation capabilities with different model context.
 
-The prototype does not retrieve a live catalogue, verify part compatibility, read machine telemetry, access customer records, submit service requests or place orders. Its William Adams links are handoffs to existing services. Before a live voice session starts, text replies are a labelled scripted demo.
+The prototype now retrieves public William Adams resource pages through a bounded resource connector. The voice assistant uses the retrieved source information, displays linked source cards and can prepare an editable enquiry draft. Pages that cannot be refreshed fall back to clearly labelled, dated reviewed references. Public-resource shortcuts can be used without voice.
+
+It does not retrieve a private parts catalogue, verify part compatibility, read machine telemetry, access customer records, submit service requests or place orders. Form and store links are handoffs to existing services. Before a live voice session starts, conversational text replies are a labelled scripted demo.
+
+Additional connected-demo questions: “What oil sampling support does William Adams offer, and where can I order a kit?”, “What can VisionLink help me see?”, and “Prepare a service-enquiry draft for the problem I described.” Show the retrieved source card and the draft’s explicit unsubmitted status.
 
 ## Questions to use in the demonstration
 
