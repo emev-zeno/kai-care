@@ -118,3 +118,11 @@ Suggested sponsors are a Product Support or Parts leader, the dealer’s digital
 4. **Operational quality:** test with real operators and noisy sites, support human escalation, control access to customer data and measure usage and cost.
 
 The first meeting should seek agreement on the problem and a scoped pilot. A full deployment and its integration costs should follow that discovery.
+
+## Photo inspection extension
+
+Open `/mock/vision/?product=320` (or `323`) to upload a current component photo and an optional operator-supplied good-condition reference. Google multimodal analysis reports visible observations, reference comparability, qualitative severity, inspection urgency and missing evidence. It cannot verify internal condition or infer exact wear, failure date, repair duration or dealer pricing from a photo. No factory reference library or asset-history integration is connected.
+
+The separate repair planner uses entered dimensions and a verified service limit. It calculates material loss, wear allowance consumed and, with two measurements and machine hours, a linear projection to that limit. Only dimensions that decrease with wear are supported. The cost calculator uses entered labour rates, low/high labour hours, parts allowances and callout costs; results are AUD excluding GST. The optional sample values are invented and explicitly labelled, including the service limit. They are not Cat specifications or William Adams prices.
+
+A pilot would need approved reference images, component-specific measurement procedures and limits, actual maintenance history, technician review, and dealer parts/labour data before quoting or maintenance decisions. Photos are sent to Google only on Analyse and are not persisted to an application database. The API uses the existing server-side `GEMINI_API_KEY`; `GEMINI_INSPECTION_MODEL` optionally overrides the default image-capable model. Copying a report or opening the dealer service page does not submit a booking.

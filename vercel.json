@@ -1,6 +1,20 @@
 {
   "rewrites": [
-    { "source": "/mock", "destination": "/mock/index.html" },
-    { "source": "/mock/", "destination": "/mock/index.html" }
+    {
+      "source": "/mock/vision",
+      "destination": "/mock/vision/index.html"
+    },
+    {
+      "source": "/mock/vision/",
+      "destination": "/mock/vision/index.html"
+    },
+    {
+      "source": "/mock",
+      "destination": "/mock/index.html"
+    },
+    {
+      "source": "/mock/",
+      "destination": "/mock/index.html"
+    }
   ]
 }
