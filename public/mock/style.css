@@ -6,3 +6,7 @@
 #replyAudio{width:100%;height:34px;margin:0 0 12px}#replyAudio[hidden]{display:none}
 
 .live-controls{margin-top:auto;padding-top:6px}.live-header{display:flex;align-items:center;gap:6px;font-size:8px;letter-spacing:.8px;margin-bottom:12px}.live-header>span:last-child{margin-left:auto;color:#737965;letter-spacing:0}#liveIndicator{display:inline-block;width:7px;height:7px;border-radius:50%;background:#a1a692}#liveIndicator.connected{background:#4a904a;box-shadow:0 0 0 4px #4a904a16}.live-controls .voice-button{justify-content:center;min-height:48px}#liveMute{margin-top:8px;padding:8px 12px}#liveMute[hidden]{display:none}#liveStatus{font-size:10px;line-height:1.5;margin:11px 0 6px}.live-privacy{font-size:8px;line-height:1.6;color:#7d836f;margin:0 0 10px}.live-catalogue{font-size:10px;font-weight:600;display:inline-block;border-bottom:1px solid #a4a98f;margin-bottom:18px}.assistant-panel{min-height:660px}
+
+.mic-feedback{display:flex;align-items:center;gap:9px;margin-top:12px}.mic-meter{width:45px;height:5px;background:#e3e5da;overflow:hidden;border-radius:3px}.mic-meter span{height:100%;display:block;width:0;background:#6f8d44;transition:width .1s}#micState{font-size:9px;color:#6a715f}#resumeAudio{margin-top:9px}#resumeAudio[hidden]{display:none}
+
+.transcript-heading{display:flex;justify-content:space-between;gap:8px;font-size:8px;margin-top:15px;color:#78806d}.transcript-heading strong{font-size:8px;letter-spacing:1px}.conversation{padding-top:14px}

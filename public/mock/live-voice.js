@@ -3,6 +3,9 @@ let session = null, input = null, output = null, stream = null, source = null;
 let processor = null, silent = null, timer = null, connecting = false, muted = false;
 let generation = 0, nextAudioTime = 0, userText = '', modelText = '';
 let userBubble = null, modelBubble = null;
+let turnFinished = true;
+let connectionId = 0, reconnectCount = 0, reconnecting = false, errorTimer = null;
+let conversationHistory = [];
 const playing = new Set();
 const $ = s => document.querySelector(s);
 const status = text => { $('#liveStatus').textContent = text; };
@@ -11,7 +14,9 @@ const active = () => !!session || connecting;
 function addTranscript(text, role) {
   const box = document.createElement('div');
   box.className = 'bubble' + (role === 'user' ? ' user' : '');
-  if (role !== 'user') { const label = document.createElement('small'); label.textContent = 'MACHINE MATE · LIVE'; box.append(label); }
+  const label = document.createElement('small');
+  label.textContent = role === 'user' ? 'YOU · LIVE' : 'MACHINE MATE · LIVE';
+  box.append(label);
   const body = document.createElement('div'); body.textContent = text; box.append(body);
   $('#conversation').append(box); scroll(); return body;
 }
@@ -26,6 +31,23 @@ function renderState() {
 function stopAudio() {
   for (const node of playing) { try { node.stop(); } catch {} }
   playing.clear(); nextAudioTime = 0;
+}
+function listening() {
+  if (session && !muted && !playing.size && turnFinished) status('Listening · Tell me more, or ask your next question.');
+}
+function updateAudioState() {
+  const paused = !!session && output?.state !== 'running';
+  $('#resumeAudio').hidden = !paused;
+  if (paused) status('Audio paused by your browser. Tap Resume audio to continue.');
+}
+function capture(samples, rate) {
+  if (!session || muted) return;
+  let power = 0; for (const sample of samples) power += sample * sample;
+  const level = Math.min(100, Math.sqrt(power / Math.max(1, samples.length)) * 450);
+  $('#micLevel').style.width = level + '%';
+  $('#micState').textContent = level > 3 ? 'Microphone is hearing you' : 'Microphone on · Ready for your next question';
+  try { session.sendRealtimeInput({ audio: { data: pcmToBase64(samples), mimeType: `audio/pcm;rate=${rate}` } }); }
+  catch { void reconnect(generation); }
 }
 function pcmToBase64(samples) {
   const pcm = new Int16Array(samples.length);
@@ -44,14 +66,21 @@ function playChunk(data, mimeType) {
   const channel = buffer.getChannelData(0);
   for (let i = 0; i < channel.length; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
   const node = output.createBufferSource(); node.buffer = buffer; node.connect(output.destination);
-  playing.add(node); node.onended = () => playing.delete(node);
+  turnFinished = false; status('Speaking · You can interrupt or ask another question when I finish.');
+  playing.add(node); node.onended = () => { playing.delete(node); listening(); };
   nextAudioTime = Math.max(nextAudioTime, output.currentTime);
   node.start(nextAudioTime); nextAudioTime += buffer.duration;
+}
+function rememberTurn() {
+  if (userText.trim()) conversationHistory.push({role: 'user', parts: [{text: userText.trim()}]});
+  if (modelText.trim()) conversationHistory.push({role: 'model', parts: [{text: modelText.trim()}]});
+  conversationHistory = conversationHistory.slice(-20);
+  userText = ''; modelText = ''; userBubble = null; modelBubble = null;
 }
 function receive(message) {
   const content = message.serverContent;
   if (!content) return;
-  if (content.interrupted) { stopAudio(); userText = ''; modelText = ''; userBubble = null; modelBubble = null; }
+  if (content.interrupted) { stopAudio(); turnFinished = true; rememberTurn(); listening(); }
   for (const part of content.modelTurn?.parts || []) if (part.inlineData?.data) playChunk(part.inlineData.data, part.inlineData.mimeType);
   if (content.inputTranscription?.text) {
     userText += content.inputTranscription.text;
@@ -63,66 +92,118 @@ function receive(message) {
     if (!modelBubble) modelBubble = addTranscript('', 'model');
     modelBubble.textContent = modelText; scroll();
   }
-  if (content.turnComplete) { userText = ''; modelText = ''; userBubble = null; modelBubble = null; }
+  if (content.turnComplete) { reconnectCount = 0; turnFinished = true; rememberTurn(); listening(); }
+}
+async function openSession(myGeneration) {
+  const currentConnection = ++connectionId;
+  const [sdk, response] = await Promise.all([
+    import('https://esm.sh/@google/genai@1.40.0'),
+    fetch('/api/mock-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: $('#model').textContent.trim() }), signal: AbortSignal.timeout(20000) })
+  ]);
+  if (myGeneration !== generation || currentConnection !== connectionId) return null;
+  if (!response.ok) { let error; try { error = (await response.json()).error; } catch {} throw new Error(error || 'Voice could not start. Please retry shortly.'); }
+  const info = await response.json();
+  const ai = new sdk.GoogleGenAI({ apiKey: info.token, httpOptions: { apiVersion: info.apiVersion } });
+  const connected = await ai.live.connect({ model: info.model, config: info.config, callbacks: {
+    onmessage: message => { if (myGeneration === generation && currentConnection === connectionId) receive(message); },
+    onerror: () => { if (myGeneration === generation && currentConnection === connectionId) { clearTimeout(errorTimer); errorTimer = setTimeout(() => void reconnect(myGeneration), 500); } },
+    onclose: event => {
+      if (myGeneration !== generation || currentConnection !== connectionId) return null;
+      const reason = String(event?.reason || '');
+      const message = /prepayment|credits.*depleted|billing/i.test(reason)
+        ? 'Google voice credits are depleted. The demo owner needs to top up the Google AI Studio project, then try again.'
+        : /quota|resource.exhausted|rate.limit/i.test(reason)
+          ? 'Google voice has reached its usage limit. Please try again later.'
+          : 'Conversation disconnected. Tap Start to reconnect.';
+      if (/prepayment|credits.*depleted|billing|quota|resource.exhausted|rate.limit/i.test(reason) || event?.code === 1008) void stop(message);
+      else void reconnect(myGeneration);
+    }
+  } });
+  if (myGeneration !== generation || currentConnection !== connectionId) { connected.close(); return null; }
+  return connected;
+}
+async function reconnect(myGeneration) {
+  if (myGeneration !== generation || reconnecting) return;
+  if (++reconnectCount > 2) { await stop('The voice service is having trouble reconnecting. Tap Start to try again.'); return; }
+  reconnecting = true; connecting = true; clearTimeout(errorTimer); connectionId++;
+  const oldSession = session; session = null;
+  try { oldSession?.close(); } catch {}
+  stopAudio(); turnFinished = true; rememberTurn(); renderState();
+  status('Reconnecting voice… Your conversation is kept.');
+  try {
+    await new Promise(resolve => setTimeout(resolve, 700));
+    if (myGeneration !== generation) return;
+    const connected = await openSession(myGeneration);
+    if (!connected || myGeneration !== generation) return;
+    session = connected; connecting = false; reconnecting = false;
+    renderState(); updateAudioState(); listening();
+    if (conversationHistory.length) {
+      const turns = conversationHistory.slice(-20);
+      if (turns[0].role === 'model') turns.unshift({role: 'user', parts: [{text: 'Continue our machine support conversation using the following context.'}]});
+      session.sendClientContent({turns, turnComplete: turns.at(-1).role === 'user'});
+    } else {
+      session.sendClientContent({turns: [{role: 'user', parts: [{text: 'Greet me briefly and ask if I need help with my machine.'}]}], turnComplete: true});
+    }
+  } catch {
+    if (myGeneration === generation) { reconnecting = false; await reconnect(myGeneration); }
+  }
 }
 async function stop(message = 'Conversation ended. Tap Start to talk again.') {
-  generation++; connecting = false; clearTimeout(timer);
+  generation++; connectionId++; reconnecting = false; connecting = false; clearTimeout(timer); clearTimeout(errorTimer);
   const oldSession = session; session = null;
-  if (processor) { processor.onaudioprocess = null; processor.disconnect(); processor = null; }
+  if (processor) { if (processor.port) processor.port.onmessage = null; processor.onaudioprocess = null; processor.disconnect(); processor = null; }
   source?.disconnect(); source = null; silent?.disconnect(); silent = null;
   stream?.getTracks().forEach(track => track.stop()); stream = null;
   try { oldSession?.close(); } catch {}
   stopAudio();
   const oldInput = input, oldOutput = output; input = null; output = null;
-  await Promise.allSettled([oldInput?.close(), oldOutput?.close()]);
+  await Promise.allSettled([...new Set([oldInput, oldOutput])].filter(Boolean).map(context => context.close()));
+  turnFinished = true; $('#resumeAudio').hidden = true; $('#micLevel').style.width = '0%'; $('#micState').textContent = 'Microphone off';
   muted = false; renderState(); status(message);
 }
 async function start() {
   if (active()) { await stop(); return; }
-  const myGeneration = ++generation; connecting = true; renderState(); status('Connecting to Google voice…');
+  const myGeneration = ++generation;
+  conversationHistory = []; userText = ''; modelText = ''; userBubble = null; modelBubble = null;
+  reconnectCount = 0; turnFinished = true; connecting = true;
+  renderState(); status('Connecting to Google voice…');
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access needs a secure browser. Open this page directly in Safari, Chrome or Edge.');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Live audio is unavailable in this browser.');
     // Unlock the output during the actual button tap, before network or permission awaits.
-    output = new AC({ sampleRate: 24000 }); input = new AC({ sampleRate: 16000 });
-    await Promise.all([output.resume(), input.resume()]);
+    // Share one hardware-rate context: separate input/output contexts can interrupt
+    // each other on mobile devices when the assistant starts playing audio.
+    output = new AC(); input = output;
+    output.onstatechange = updateAudioState;
+    await output.resume();
     const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     if (myGeneration !== generation) { mic.getTracks().forEach(t => t.stop()); return; }
     stream = mic;
-    const [sdk, response] = await Promise.all([
-      import('https://esm.sh/@google/genai@1.40.0'),
-      fetch('/api/mock-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: $('#model').textContent.trim() }), signal: AbortSignal.timeout(20000) })
-    ]);
-    if (myGeneration !== generation) return;
-    if (!response.ok) { let error; try { error = (await response.json()).error; } catch {} throw new Error(error || 'Voice could not start. Please retry shortly.'); }
-    const info = await response.json();
-    const ai = new sdk.GoogleGenAI({ apiKey: info.token, httpOptions: { apiVersion: info.apiVersion } });
-    const connected = await ai.live.connect({ model: info.model, config: info.config, callbacks: {
-      onmessage: message => { if (myGeneration === generation) receive(message); },
-      onerror: () => { if (myGeneration === generation) void stop('The voice connection failed. Tap Start to retry.'); },
-      onclose: event => {
-        if (myGeneration !== generation) return;
-        const reason = String(event?.reason || '');
-        const message = /prepayment|credits.*depleted|billing/i.test(reason)
-          ? 'Google voice credits are depleted. The demo owner needs to top up the Google AI Studio project, then try again.'
-          : /quota|resource.exhausted|rate.limit/i.test(reason)
-            ? 'Google voice has reached its usage limit. Please try again later.'
-            : 'Conversation disconnected. Tap Start to reconnect.';
-        void stop(message);
-      }
-    } });
-    if (myGeneration !== generation) { connected.close(); return; }
+    for (const track of stream.getAudioTracks()) track.onended = () => { if (myGeneration === generation) void stop('Microphone disconnected. Tap Start to reconnect.'); };
+    const connected = await openSession(myGeneration);
+    if (!connected || myGeneration !== generation) return;
     session = connected; connecting = false;
     source = input.createMediaStreamSource(stream);
-    processor = input.createScriptProcessor(4096, 1, 1);
-    silent = input.createGain(); silent.gain.value = 0;
-    processor.onaudioprocess = event => {
-      if (!session || muted) return;
-      session.sendRealtimeInput({ audio: { data: pcmToBase64(event.inputBuffer.getChannelData(0)), mimeType: `audio/pcm;rate=${input.sampleRate}` } });
-    };
+    if (input.audioWorklet && window.AudioWorkletNode) {
+      try {
+        await input.audioWorklet.addModule('/mock/microphone-worklet.js?v=5');
+        if (myGeneration !== generation) return;
+        processor = new window.AudioWorkletNode(input, 'cat-microphone');
+        processor.port.onmessage = event => capture(event.data, 16000);
+      } catch { /* Older browsers can use the continuous ScriptProcessor path. */ }
+    }
+    if (!processor) {
+      processor = input.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = event => {
+        event.outputBuffer?.getChannelData(0).fill(0);
+        capture(event.inputBuffer.getChannelData(0), input.sampleRate);
+      };
+    }
+    silent = input.createGain(); silent.gain.value = 1;
     source.connect(processor); processor.connect(silent); silent.connect(input.destination);
-    renderState(); status('Voice connected · Just speak naturally. You can interrupt.');
+    renderState(); updateAudioState(); status('Listening · Speak naturally. The microphone stays on between replies.');
+    conversationHistory.push({role: 'user', parts: [{text: 'Greet me briefly and ask if I need help with my machine.'}]});
     session.sendClientContent({ turns: [{ role: 'user', parts: [{ text: 'Greet me briefly and ask if I need help with my machine.' }] }], turnComplete: true });
     timer = setTimeout(() => void stop('The 10-minute demo session has ended. Start a new conversation to continue.'), 10 * 60 * 1000);
   } catch (error) {
@@ -132,6 +213,7 @@ async function start() {
 function sendText(text) {
   if (!session || !text.trim()) return false;
   addTranscript(text, 'user');
+  conversationHistory.push({role: 'user', parts: [{text}]});
   session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
   return true;
 }
@@ -139,8 +221,11 @@ $('#liveStart').addEventListener('click', start);
 $('#liveMute').addEventListener('click', () => {
   muted = !muted; stream?.getAudioTracks().forEach(t => { t.enabled = !muted; });
   if (muted) session?.sendRealtimeInput({ audioStreamEnd: true });
-  renderState(); status(muted ? 'Microphone muted · You can still type.' : 'Microphone on · Speak naturally.');
+  $('#micState').textContent = muted ? 'Microphone muted' : 'Microphone on · Ready for your next question';
+  if (muted) $('#micLevel').style.width = '0%';
+  renderState(); status(muted ? 'Microphone muted · You can still type.' : 'Listening · Speak naturally.');
 });
+$('#resumeAudio').addEventListener('click', async () => { try { await output?.resume(); updateAudioState(); listening(); } catch { status('Audio could not resume. End the conversation, then start again.'); } });
 $('#changeMachine').addEventListener('click', () => { if (active()) void stop('Machine changed. Start a new conversation for this machine.'); });
 window.addEventListener('pagehide', () => { void stop(); });
 window.CatLive = { active, start, stop, sendText };

@@ -6,11 +6,11 @@ import vm from 'node:vm';
 function harness() {
   const nodes=new Map(),contexts=[],calls=[],tracks=[{enabled:true,stopped:false,stop(){this.stopped=true;}}];
   let callbacks,connection,closed=false;
-  function element(){return {textContent:'',children:[],events:{},classList:{toggle(){}},append(n){this.children.push(n);},addEventListener(n,f){this.events[n]=f;},setAttribute(){}};}
+  function element(){return {textContent:'',children:[],events:{},style:{},classList:{toggle(){}},append(n){this.children.push(n);},addEventListener(n,f){this.events[n]=f;},setAttribute(){}};}
   const document={querySelector(s){if(!nodes.has(s))nodes.set(s,element());return nodes.get(s);},createElement:element};
   document.querySelector('#model').textContent='323';
   class AC {
-    constructor({sampleRate}){this.sampleRate=sampleRate;this.state='suspended';this.currentTime=0;this.destination={};contexts.push(this);}
+    constructor({sampleRate=48000}={}){this.sampleRate=sampleRate;this.state='suspended';this.currentTime=0;this.destination={};contexts.push(this);}
     async resume(){calls.push('resume');this.state='running';}
     async close(){this.state='closed';}
     createMediaStreamSource(){return {connect(){},disconnect(){}};}
@@ -30,13 +30,20 @@ function harness() {
 test('live voice unlocks speaker, carries product context, streams and cleans up',async()=>{
   const h=harness();await h.window.CatLive.start();
   assert(h.window.CatLive.active());
-  assert.deepEqual(h.calls.slice(0,2),['resume','resume']);
+  assert.equal(h.contexts.length,1);assert.equal(h.calls[0],'resume');
   assert.equal(h.calls.find(c=>Array.isArray(c)&&c[0]==='fetch')[2].product,'323');
-  h.contexts[1].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([-.5,0,.5])}});
-  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'&&c[1].audio.mimeType==='audio/pcm;rate=16000'));
+  h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([-.5,0,.5])}});
+  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'&&c[1].audio.mimeType==='audio/pcm;rate=48000'));
   h.callbacks.onmessage({serverContent:{modelTurn:{parts:[{inlineData:{data:'AAA=',mimeType:'audio/pcm;rate=24000'}}]},outputTranscription:{text:'G’day!'}}});
   assert(h.calls.includes('audio'));
   assert(h.nodes.get('#conversation').children.length>0);
+  for (let turn=0;turn<3;turn++) {
+    h.callbacks.onmessage({serverContent:{turnComplete:true}});
+    const count=h.calls.filter(c=>Array.isArray(c)&&c[0]==='input').length;
+    h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([-.2,0,.2])}});
+    assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='input').length,count+1);
+    assert(h.window.CatLive.active());
+  }
   h.callbacks.onmessage({serverContent:{interrupted:true}});assert(h.calls.includes('stopAudio'));
   h.nodes.get('#liveMute').events.click();assert.equal(h.tracks[0].enabled,false);
   assert(h.window.CatLive.sendText('I need a fuel filter'));
@@ -50,4 +57,40 @@ test('Google billing failures are visible and release the microphone',async()=>{
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.match(h.nodes.get('#liveStatus').textContent,/credits are depleted/);
   assert(h.tracks[0].stopped);assert(!h.window.CatLive.active());
+});
+
+test('a dropped connection reconnects with context and keeps microphone capture alive',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.callbacks.onmessage({serverContent:{inputTranscription:{text:'I need a fuel filter'},outputTranscription:{text:'What is the serial number?'},turnComplete:true}});
+  h.callbacks.onclose({code:1011,reason:'Internal server error'});
+  assert.match(h.nodes.get('#liveStatus').textContent,/Reconnecting/);
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='fetch').length,2);
+  assert.equal(h.contexts.length,1);assert(!h.tracks[0].stopped);assert(h.window.CatLive.active());
+  const restored=h.calls.filter(c=>Array.isArray(c)&&c[0]==='text').at(-1)[1];
+  assert.match(JSON.stringify(restored),/fuel filter/);assert.match(JSON.stringify(restored),/serial number/);
+  h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([.1,.2])}});
+  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'));
+  await h.window.CatLive.stop();
+});
+
+test('ending a conversation cancels pending reconnection',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.callbacks.onclose({code:1011,reason:'Internal server error'});
+  await h.window.CatLive.stop();
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='fetch').length,1);
+  assert(!h.window.CatLive.active());
+});
+
+test('both sides of the spoken conversation have their own labelled transcript',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.callbacks.onmessage({serverContent:{inputTranscription:{text:'I need a fuel '}}});
+  h.callbacks.onmessage({serverContent:{inputTranscription:{text:'filter'},outputTranscription:{text:'What is your serial number?'}}});
+  const bubbles=h.nodes.get('#conversation').children;
+  assert.equal(bubbles[0].children[0].textContent,'YOU · LIVE');
+  assert.equal(bubbles[0].children[1].textContent,'I need a fuel filter');
+  assert.equal(bubbles[1].children[0].textContent,'MACHINE MATE · LIVE');
+  assert.equal(bubbles[1].children[1].textContent,'What is your serial number?');
+  await h.window.CatLive.stop();
 });

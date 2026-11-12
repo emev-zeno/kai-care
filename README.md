@@ -24,6 +24,8 @@ The CAT-inspired concept is served at `/mock` and `/mock/`. Each example QR carr
 
 Tap **Start voice conversation**, allow the microphone, and speak naturally. You can interrupt, mute the microphone, type during a session, or end it. Sessions stop after 10 minutes. Microphone audio is streamed to Google; the page keeps the transcript in memory only.
 
+The microphone stays active between replies. Both your speech and the assistant's speech appear in the live transcript. A microphone meter shows capture activity, and the status switches between listening, speaking and reconnecting. Transient connection failures retry automatically with recent conversation context. Mobile capture uses one shared audio context with an AudioWorklet for continuous input; older browsers retain a ScriptProcessor fallback.
+
 Parts links are scoped to William Adams Australia. The prototype cannot verify live stock, prices or serial-number fitment. Before starting a live session, text interactions use the scripted demonstration.
 
 Build with `npm run build`. On Node 24+, run `node --test tests/mock-*.test.mjs` for token scoping, playback, microphone lifecycle and transcript checks.
