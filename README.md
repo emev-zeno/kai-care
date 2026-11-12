@@ -26,6 +26,8 @@ Tap **Start voice conversation**, allow the microphone, and speak naturally. You
 
 The microphone stays active between replies. Both your speech and the assistant's speech appear in the live transcript. A microphone meter shows capture activity, and the status switches between listening, speaking and reconnecting. Transient connection failures retry automatically with recent conversation context. Mobile capture uses one shared audio context with an AudioWorklet for continuous input; older browsers retain a ScriptProcessor fallback.
 
+Choose the physical input under **Microphone input** if the meter stays flat. **Reconnect microphone** reacquires that device without resetting the conversation. Stalled worklet capture falls back automatically. Speech followed by silence flushes the spoken question to Google; **Send spoken question** provides a manual fallback. No captured sound is reported explicitly. Replies before a live session are labelled **TEXT DEMO** so they cannot be confused with a working Google voice connection.
+
 Parts links are scoped to William Adams Australia. The prototype cannot verify live stock, prices or serial-number fitment. Before starting a live session, text interactions use the scripted demonstration.
 
 Build with `npm run build`. On Node 24+, run `node --test tests/mock-*.test.mjs` for token scoping, playback, microphone lifecycle and transcript checks.

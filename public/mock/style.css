@@ -10,3 +10,5 @@
 .mic-feedback{display:flex;align-items:center;gap:9px;margin-top:12px}.mic-meter{width:45px;height:5px;background:#e3e5da;overflow:hidden;border-radius:3px}.mic-meter span{height:100%;display:block;width:0;background:#6f8d44;transition:width .1s}#micState{font-size:9px;color:#6a715f}#resumeAudio{margin-top:9px}#resumeAudio[hidden]{display:none}
 
 .transcript-heading{display:flex;justify-content:space-between;gap:8px;font-size:8px;margin-top:15px;color:#78806d}.transcript-heading strong{font-size:8px;letter-spacing:1px}.conversation{padding-top:14px}
+
+.mic-device{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:12px}.mic-device label{grid-column:1/-1;font-size:9px;color:#69725d}.mic-device select{min-width:0;width:100%;border:1px solid #d8dbd0;background:#fff;color:#20231f;padding:8px;font-size:10px}.mic-device button{border:1px solid #d8dbd0;background:#fff;padding:8px;font-size:9px}#finishSpeaking{padding:7px 10px;margin-top:8px;font-size:9px}

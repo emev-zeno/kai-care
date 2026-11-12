@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function harness() {
-  const nodes=new Map(),contexts=[],calls=[],tracks=[{enabled:true,stopped:false,stop(){this.stopped=true;}}];
+function harness({worklet=false}={}) {
+  const nodes=new Map(),contexts=[],calls=[],tracks=[],intervals=new Map();let now=1000,intervalId=0;
   let callbacks,connection,closed=false;
   function element(){return {textContent:'',children:[],events:{},style:{},classList:{toggle(){}},append(n){this.children.push(n);},addEventListener(n,f){this.events[n]=f;},setAttribute(){}};}
   const document={querySelector(s){if(!nodes.has(s))nodes.set(s,element());return nodes.get(s);},createElement:element};
   document.querySelector('#model').textContent='323';
   class AC {
-    constructor({sampleRate=48000}={}){this.sampleRate=sampleRate;this.state='suspended';this.currentTime=0;this.destination={};contexts.push(this);}
+    constructor({sampleRate=48000}={}){this.sampleRate=sampleRate;this.state='suspended';this.currentTime=0;this.destination={};if(worklet)this.audioWorklet={addModule:async()=>{}};contexts.push(this);}
     async resume(){calls.push('resume');this.state='running';}
     async close(){this.state='closed';}
     createMediaStreamSource(){return {connect(){},disconnect(){}};}
@@ -19,12 +19,12 @@ function harness() {
     createBuffer(channels,len,rate){return {duration:len/rate,getChannelData(){return new Float32Array(len);}};}
     createBufferSource(){return {connect(){},start(){calls.push('audio');},stop(){calls.push('stopAudio');}};}
   }
-  const window={AudioContext:AC,addEventListener(){}};
+  const window={AudioContext:AC,addEventListener(){}};if(worklet)window.AudioWorkletNode=class {constructor(ctx){this.port={onmessage:null};ctx.processor=this;}connect(){}disconnect(){}};
   const sdk={GoogleGenAI:class {constructor(){}live={connect:async options=>{callbacks=options.callbacks;connection={sendClientContent(v){calls.push(['text',v]);},sendRealtimeInput(v){calls.push(['input',v]);},close(){closed=true;}};return connection;}};}};
-  const context=vm.createContext({document,window,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>tracks,getAudioTracks:()=>tracks})}},fetch:async(url,options)=>{calls.push(['fetch',url,JSON.parse(options.body)]);return {ok:true,json:async()=>({token:'ephemeral-test',model:'test',apiVersion:'v1alpha',config:{}})};},AbortSignal,atob,btoa,setTimeout,clearTimeout,__sdk:sdk});
+  const context=vm.createContext({document,window,navigator:{mediaDevices:{getUserMedia:async constraints=>{calls.push(['microphone',constraints]);const track={enabled:true,stopped:false,stop(){this.stopped=true;}};tracks.push(track);return {getTracks:()=>[track],getAudioTracks:()=>[track]};},enumerateDevices:async()=>[{kind:'audioinput',deviceId:'default',label:'System input'},{kind:'audioinput',deviceId:'usb-mic',label:'USB microphone'}]}},fetch:async(url,options)=>{calls.push(['fetch',url,JSON.parse(options.body)]);return {ok:true,json:async()=>({token:'ephemeral-test',model:'test',apiVersion:'v1alpha',config:{}})};},AbortSignal,atob,btoa,setTimeout,clearTimeout,Date:{now:()=>now},setInterval(fn){const id=++intervalId;intervals.set(id,fn);return id;},clearInterval(id){intervals.delete(id);},__sdk:sdk});
   const code=fs.readFileSync(new URL('../public/mock/live-voice.js',import.meta.url),'utf8').replace("import('https://esm.sh/@google/genai@1.40.0')",'Promise.resolve(__sdk)');
   vm.runInContext(code,context);
-  return {window,nodes,contexts,calls,tracks,get callbacks(){return callbacks;},get closed(){return closed;}};
+  return {window,nodes,contexts,calls,tracks,advance(ms){now+=ms;},tick(){for(const fn of [...intervals.values()])fn();},get callbacks(){return callbacks;},get closed(){return closed;}};
 }
 
 test('live voice unlocks speaker, carries product context, streams and cleans up',async()=>{
@@ -92,5 +92,44 @@ test('both sides of the spoken conversation have their own labelled transcript',
   assert.equal(bubbles[0].children[1].textContent,'I need a fuel filter');
   assert.equal(bubbles[1].children[0].textContent,'MACHINE MATE · LIVE');
   assert.equal(bubbles[1].children[1].textContent,'What is your serial number?');
+  await h.window.CatLive.stop();
+});
+
+test('a stalled worklet switches to fallback capture without ending the call',async()=>{
+  const h=harness({worklet:true});await h.window.CatLive.start();
+  assert(h.contexts[0].processor.port);
+  h.advance(4000);h.tick();
+  assert.equal(typeof h.contexts[0].processor.onaudioprocess,'function');
+  h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array([.1,.1])}});
+  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'&&c[1].audio));
+  assert(h.window.CatLive.active());await h.window.CatLive.stop();
+});
+
+test('changing the physical microphone preserves the Google conversation',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.nodes.get('#micDevice').value='usb-mic';
+  await h.nodes.get('#micDevice').events.change();
+  assert(h.tracks[0].stopped);assert.equal(h.tracks[1].stopped,false);
+  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='fetch').length,1);
+  assert.equal(h.calls.filter(c=>Array.isArray(c)&&c[0]==='microphone').at(-1)[1].audio.deviceId.exact,'usb-mic');
+  assert(h.window.CatLive.active());await h.window.CatLive.stop();
+});
+
+test('speech followed by silence flushes a spoken turn automatically',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  const speak=()=>h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800).fill(.1)}});
+  speak();h.advance(100);speak();h.advance(1100);
+  h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800)}});
+  assert(h.calls.some(c=>Array.isArray(c)&&c[0]==='input'&&c[1].audioStreamEnd));
+  assert.match(h.nodes.get('#liveStatus').textContent,/spoken question has been sent/);
+  assert(h.window.CatLive.active());await h.window.CatLive.stop();
+});
+
+test('silence is reported as missing sound rather than a working microphone',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.advance(8000);
+  h.contexts[0].processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800)}});
+  h.tick();assert.match(h.nodes.get('#micState').textContent,/No microphone sound/);
+  h.nodes.get('#finishSpeaking').events.click();assert.match(h.nodes.get('#liveStatus').textContent,/correct input/);
   await h.window.CatLive.stop();
 });
