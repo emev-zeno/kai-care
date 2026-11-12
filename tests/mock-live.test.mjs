@@ -43,3 +43,11 @@ test('live voice unlocks speaker, carries product context, streams and cleans up
   await h.window.CatLive.stop();assert(h.closed);assert(h.tracks[0].stopped);
   assert(h.contexts.every(c=>c.state==='closed'));assert(!h.window.CatLive.active());
 });
+
+test('Google billing failures are visible and release the microphone',async()=>{
+  const h=harness();await h.window.CatLive.start();
+  h.callbacks.onclose({reason:'Your prepayment credits are depleted.'});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.match(h.nodes.get('#liveStatus').textContent,/credits are depleted/);
+  assert(h.tracks[0].stopped);assert(!h.window.CatLive.active());
+});

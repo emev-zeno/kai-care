@@ -101,7 +101,16 @@ async function start() {
     const connected = await ai.live.connect({ model: info.model, config: info.config, callbacks: {
       onmessage: message => { if (myGeneration === generation) receive(message); },
       onerror: () => { if (myGeneration === generation) void stop('The voice connection failed. Tap Start to retry.'); },
-      onclose: () => { if (myGeneration === generation) void stop('Conversation disconnected. Tap Start to reconnect.'); }
+      onclose: event => {
+        if (myGeneration !== generation) return;
+        const reason = String(event?.reason || '');
+        const message = /prepayment|credits.*depleted|billing/i.test(reason)
+          ? 'Google voice credits are depleted. The demo owner needs to top up the Google AI Studio project, then try again.'
+          : /quota|resource.exhausted|rate.limit/i.test(reason)
+            ? 'Google voice has reached its usage limit. Please try again later.'
+            : 'Conversation disconnected. Tap Start to reconnect.';
+        void stop(message);
+      }
     } });
     if (myGeneration !== generation) { connected.close(); return; }
     session = connected; connecting = false;
