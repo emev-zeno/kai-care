@@ -14,7 +14,7 @@ function harness(data=source){
   document.querySelector('#model').textContent='323';
   document.querySelector('#conversation');
   const window={};
-  vm.runInNewContext(fs.readFileSync(new URL('../public/mock/resources.js',import.meta.url),'utf8'),{window,document,URL,Date,AbortSignal,navigator:{clipboard:{writeText:async text=>clipboard.push(text)}},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>data};}});
+  vm.runInNewContext(fs.readFileSync(new URL('../public/mock/resources.js',import.meta.url),'utf8'),{window,document,URL,URLSearchParams,Date,AbortSignal,navigator:{clipboard:{writeText:async text=>clipboard.push(text)}},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>data};}});
   return {window,document,nodes,requests,clipboard,Element};
 }
 test('resource lookup renders official source and action links with retrieval status',async()=>{
@@ -37,4 +37,13 @@ test('service drafts stay local, use the selected machine and retain only user-p
   const draft=h.nodes.get('#conversation').children.at(-1);assert.match(draft.textContent,/DRAFT ONLY/);
   assert.equal(h.requests.length,0);const copy=draft.children.find(n=>n.textContent==='Copy enquiry');await copy.events.click();assert.match(h.clipboard[0],/Cat 323/);
   assert.match(h.clipboard[0],/not been submitted/);
+});
+
+test('filter references show the actual name and number, with William Adams ordering links',async()=>{
+  const h=harness({product:'323',referencePrefix:'YBL',isDemoVariant:true,fitmentConfirmed:false,
+    guideUrl:'https://www.cat.com/en_AU/support/caterpillar-service-center/cat-320-320GC-323-maintenance-and-service.html',
+    parts:[{name:'Engine Fuel Filter Element',number:'360-8960',purpose:'Fuel filtration',sourceUrl:'https://parts.cat.com/en/catcorp/product/360-8960',storeUrl:'https://parts.cat.com/en/williamadams/product/360-8960'}],limitations:'Confirm serial fit.',notice:'Reviewed manufacturer reference.'});
+  await h.window.WAResources.lookupParts('fuel',{serialPrefix:'YBL'});
+  assert.match(h.requests[0],/product=323/);assert(!h.requests[0].includes('prefix='));
+  const card=h.nodes.get('#conversation').children[0];assert.match(card.textContent,/Engine Fuel Filter Element/);assert.match(card.textContent,/360-8960/);assert.match(card.textContent,/FITMENT NOT CONFIRMED/);
 });

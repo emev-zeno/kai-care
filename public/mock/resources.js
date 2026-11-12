@@ -1,7 +1,7 @@
 (() => {
   const $ = selector => document.querySelector(selector);
   const TOPICS = ['filters', 'service', 'sos', 'visionlink', 'equipment', 'catcentral'];
-  const ALLOWED = new Set(['www.williamadams.com.au', 'williamadams.com.au', 'parts.cat.com', 'vl.cat.com']);
+  const ALLOWED = new Set(['www.williamadams.com.au', 'williamadams.com.au', 'parts.cat.com', 'vl.cat.com', 'www.cat.com', 'cat.com']);
   function allowedUrl(value) {
     try { const url = new URL(value); return url.protocol === 'https:' && ALLOWED.has(url.hostname) ? url.href : null; } catch { return null; }
   }
@@ -40,6 +40,36 @@
       throw error;
     }
   }
+  async function lookupParts(filterType, {serialPrefix, signal} = {}) {
+    if (!['engine_oil', 'fuel', 'air', 'hydraulic'].includes(filterType)) throw new Error('Choose engine oil, fuel, air or hydraulic filtration.');
+    const product = $('#model').textContent.trim() === '323' ? '323' : '320';
+    const suppliedPrefix = serialPrefix && providedIdentifier(serialPrefix) !== 'Not supplied' ? serialPrefix.trim().toUpperCase().slice(0, 3) : '';
+    const query = new URLSearchParams({product, filter: filterType}); if (suppliedPrefix) query.set('prefix', suppliedPrefix);
+    $('#resourceStatus').textContent = 'Looking up actual filter names and part numbers…';
+    const response = await fetch('/api/mock-parts?' + query, {signal: signal || AbortSignal.timeout(15000)});
+    if (!response.ok) throw new Error('Filter lookup could not finish. Please retry.');
+    const data = await response.json(); if (signal?.aborted) throw new Error('Lookup cancelled');
+    const box = document.createElement('article'); box.className = 'resource-card filter-part-results';
+    const label = document.createElement('small'); label.textContent = 'CAT MANUFACTURER REFERENCE · FITMENT NOT CONFIRMED';
+    const title = document.createElement('h3'); title.textContent = `Cat ${data.product} · ${data.referencePrefix} ${data.isDemoVariant ? 'demo reference variant' : 'reference prefix'}`;
+    box.append(label, title);
+    for (const part of data.parts || []) {
+      const store = allowedUrl(part.storeUrl);
+      if (!store || !new URL(store).pathname.startsWith('/en/williamadams/')) throw new Error('Part ordering must stay with William Adams');
+      const row = document.createElement('div'); row.className = 'part-reference';
+      const name = document.createElement('h4'); name.textContent = part.name;
+      const number = document.createElement('strong'); number.textContent = 'Cat part ' + part.number;
+      const purpose = document.createElement('p'); purpose.textContent = part.purpose;
+      row.append(name, number, purpose, link('Check at William Adams', store, 'resource-action'), link('Manufacturer part page', part.sourceUrl, 'resource-citation'));
+      box.append(row);
+    }
+    const note = document.createElement('p'); note.className = 'resource-note'; note.textContent = data.limitations;
+    const freshness = document.createElement('p'); freshness.className = 'resource-stamp'; freshness.textContent = data.notice;
+    const source = link('Cat 320 / 323 manufacturer reference guide', data.guideUrl, 'resource-citation');
+    box.append(note, freshness, source); append(box);
+    $('#resourceStatus').textContent = data.parts?.length ? 'Filter names and part numbers retrieved · Confirm serial fit before ordering' : 'This serial-prefix variant is not covered by the demo reference';
+    return data;
+  }
   function providedIdentifier(value) {
     const candidate = typeof value === 'string' ? value.trim().slice(0, 50) : '';
     if (!candidate || /WA-DEMO/i.test(candidate)) return 'Not supplied';
@@ -69,5 +99,5 @@
     if (window.CatLive?.sendText(`Look up William Adams information about ${topic} and show me the relevant resource.`)) return;
     lookup(topic).catch(() => {});
   }));
-  window.WAResources = {lookup, prepareEnquiry, allowedUrl};
+  window.WAResources = {lookup, lookupParts, prepareEnquiry, allowedUrl};
 })();

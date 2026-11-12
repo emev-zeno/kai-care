@@ -36,5 +36,11 @@ The voice assistant can now call `/api/mock-resources` to retrieve fixed, public
 
 Ask “What oil sampling support does William Adams offer?” or “Show me the service support options.” Resource shortcuts also work without starting voice. The assistant can prepare an editable, local service-enquiry draft and a link to the actual William Adams form. Nothing is submitted automatically. Serial numbers and warning codes are retained only when present in the operator’s chat.
 
+### Spoken filter references
+
+`/api/mock-parts` returns real, reviewed Cat manufacturer-reference names and part numbers for engine oil, fuel, air and return-hydraulic filtration. The model calls `lookup_filter_parts` and is instructed to read the name and part number aloud before discussing the link or fitment caveat. Oil/fuel/air cards also perform this lookup without voice.
+
+Demo variants are explicitly labelled: Cat 320/ZBN and Cat 323/YBL. A supplied 323/RAZ prefix is also covered with its separate inline-screen exclusion. Other prefixes return no match. These mappings come from Caterpillar’s public 320/320 GC/323 guide, with identities reviewed against public Cat product pages on 13 November 2026. Runtime attempts refresh the guide and product titles; blocked pages use a dated reviewed reference, rather than pretending to have a live catalogue. `fitmentConfirmed` is always false, and prices and stock are never inferred. Ordering links stay with William Adams Australia.
+
 Build with `npm run build`. On Node 24+, run `node --test tests/mock-*.test.mjs` for token scoping, playback, microphone lifecycle and transcript checks.
 

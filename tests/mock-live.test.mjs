@@ -19,7 +19,7 @@ function harness({worklet=false}={}) {
     createBuffer(channels,len,rate){return {duration:len/rate,getChannelData(){return new Float32Array(len);}};}
     createBufferSource(){return {connect(){},start(){calls.push('audio');},stop(){calls.push('stopAudio');}};}
   }
-  const window={AudioContext:AC,addEventListener(){},WAResources:{lookup:async topic=>({topic,status:'live_public_page',facts:['Public source fact']}),prepareEnquiry:args=>({prepared:true,submitted:false,summary:args.summary})}};if(worklet)window.AudioWorkletNode=class {constructor(ctx){this.port={onmessage:null};ctx.processor=this;}connect(){}disconnect(){}};
+  const window={AudioContext:AC,addEventListener(){},WAResources:{lookupParts:async filterType=>({filterType,fitmentConfirmed:false,parts:[{number:'360-8960',name:'Engine Fuel Filter Element'}]}),lookup:async topic=>({topic,status:'live_public_page',facts:['Public source fact']}),prepareEnquiry:args=>({prepared:true,submitted:false,summary:args.summary})}};if(worklet)window.AudioWorkletNode=class {constructor(ctx){this.port={onmessage:null};ctx.processor=this;}connect(){}disconnect(){}};
   const sdk={GoogleGenAI:class {constructor(){}live={connect:async options=>{callbacks=options.callbacks;connection={sendClientContent(v){calls.push(['text',v]);},sendRealtimeInput(v){calls.push(['input',v]);},sendToolResponse(v){calls.push(['tool',v]);},close(){closed=true;}};return connection;}};}};
   const context=vm.createContext({document,window,navigator:{mediaDevices:{getUserMedia:async constraints=>{calls.push(['microphone',constraints]);const track={enabled:true,stopped:false,stop(){this.stopped=true;}};tracks.push(track);return {getTracks:()=>[track],getAudioTracks:()=>[track]};},enumerateDevices:async()=>[{kind:'audioinput',deviceId:'default',label:'System input'},{kind:'audioinput',deviceId:'usb-mic',label:'USB microphone'}]}},fetch:async(url,options)=>{calls.push(['fetch',url,JSON.parse(options.body)]);return {ok:true,json:async()=>({token:'ephemeral-test',model:'test',apiVersion:'v1alpha',config:{}})};},AbortSignal,AbortController,atob,btoa,setTimeout,clearTimeout,Date:{now:()=>now},setInterval(fn){const id=++intervalId;intervals.set(id,fn);return id;},clearInterval(id){intervals.delete(id);},__sdk:sdk});
   const code=fs.readFileSync(new URL('../public/mock/live-voice.js',import.meta.url),'utf8').replace("import('https://esm.sh/@google/genai@1.40.0')",'Promise.resolve(__sdk)');
@@ -129,6 +129,10 @@ test('Google resource tool calls receive source data and enquiry drafts stay uns
   await new Promise(resolve=>setTimeout(resolve,0));
   const lookup=h.calls.filter(c=>Array.isArray(c)&&c[0]==='tool').at(-1)[1].functionResponses[0];
   assert.equal(lookup.id,'resource-1');assert.equal(lookup.response.result.topic,'sos');assert.equal(lookup.response.result.status,'live_public_page');
+  h.callbacks.onmessage({toolCall:{functionCalls:[{id:'parts-1',name:'lookup_filter_parts',args:{filterType:'fuel'}}]}});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const parts=h.calls.filter(c=>Array.isArray(c)&&c[0]==='tool').at(-1)[1].functionResponses[0];
+  assert.equal(parts.response.result.parts[0].number,'360-8960');assert.match(parts.response.result.parts[0].name,/Fuel Filter/);assert.equal(parts.response.result.fitmentConfirmed,false);
   h.callbacks.onmessage({toolCall:{functionCalls:[{id:'draft-1',name:'prepare_service_enquiry',args:{summary:'Loss of power'}}]}});
   await new Promise(resolve=>setTimeout(resolve,0));
   const draft=h.calls.filter(c=>Array.isArray(c)&&c[0]==='tool').at(-1)[1].functionResponses[0];

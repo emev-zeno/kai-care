@@ -145,7 +145,8 @@ async function handleTools(calls, myGeneration, myConnection) {
     try {
       if (!window.WAResources) throw new Error('The resource connection is unavailable. Please refresh this page.');
       let result;
-      if (call.name === 'lookup_william_adams') result = await window.WAResources.lookup(call.args?.topic, {signal: controller.signal});
+      if (call.name === 'lookup_filter_parts') result = await window.WAResources.lookupParts(call.args?.filterType, {serialPrefix: call.args?.serialPrefix, signal: controller.signal});
+      else if (call.name === 'lookup_william_adams') result = await window.WAResources.lookup(call.args?.topic, {signal: controller.signal});
       else if (call.name === 'prepare_service_enquiry') result = window.WAResources.prepareEnquiry(call.args || {});
       else throw new Error('That action is not supported by this demo.');
       return {id: call.id, name: call.name, response: {result}};
