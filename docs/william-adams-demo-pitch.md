@@ -121,7 +121,7 @@ The first meeting should seek agreement on the problem and a scoped pilot. A ful
 
 ## Photo inspection extension
 
-Open `/mock/vision/?product=320` (or `323`). Upload one component photo; no reference photo, dimensions, history or pricing inputs are required. Google identifies visible condition and infers a hypothetical new-condition description. A separate image-generation call reconstructs a labelled assumed as-new visual; it is not a retrieved factory original and is never used as measurement evidence.
+Open `/mock/` and choose the Photo inspection tab. Both ideas share the selected Cat 320 or 323, and photo reports persist when switching tabs. The old `/mock/vision/` URL redirects to the same page’s photo tab. Upload one component photo; no reference photo, dimensions, history or pricing inputs are required. Google identifies visible condition and infers a hypothetical new-condition description. A separate image-generation call reconstructs a labelled assumed as-new visual; it is not a retrieved factory original and is never used as measurement evidence.
 
 Recognisable components receive broad AI-generated concept ranges for visual wear, an assumed repair scheduling window, hands-on labour time and an AUD repair budget excluding GST. The report displays low confidence and the invented duty, scope, labour and parts assumptions behind the figures. Cost totals are calculated from the returned allowances. These are illustrative planning scenarios, not measured wear, time until failure, actual dealer rates, live stock or a William Adams quote. Serious visible concerns always show inspection before next use and a zero-hour planning window. Insufficient or unrelated images receive no estimates or reconstruction.
 
