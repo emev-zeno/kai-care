@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="120mm" viewBox="0 0 360 480">
+<title>Cat 323 Scan Assist concept sticker</title>
+<rect x="2" y="2" width="356" height="476" rx="17" fill="#ffcb05" stroke="#20231f" stroke-width="4"/>
+<path d="M19 2h322a17 17 0 0 1 17 17v76H2V19A17 17 0 0 1 19 2" fill="#20231f"/>
+<text x="22" y="45" font-family="Arial,sans-serif" font-size="31" font-weight="900" fill="white">CAT</text><path d="M46 60 57 46 68 60" fill="#ffcb05"/>
+<text x="124" y="36" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.5" fill="white">WILLIAM ADAMS</text>
+<text x="124" y="57" font-family="Arial,sans-serif" font-size="10" letter-spacing="2" fill="#c9cebd">AUSTRALIA</text>
+<text x="22" y="79" font-family="Arial,sans-serif" font-size="8" letter-spacing="1.3" fill="#c9cebd">INDEPENDENT CONCEPT / DEMO</text>
+<text x="180" y="128" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="900" fill="#20231f">NEED A HAND?</text>
+<text x="180" y="149" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#20231f">SCAN. ASK. GET BACK TO WORK.</text>
+<rect x="74" y="164" width="212" height="212" rx="8" fill="white"/><text x="180" y="276" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" fill="#20231f">QR preview</text>
+<text x="180" y="402" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" font-weight="900" fill="#20231f">CAT 323 · SCAN ASSIST</text>
+<text x="180" y="424" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#20231f">ASSET: WA-DEMO-0323</text>
+<path d="M23 443h314" stroke="#20231f"/>
+<text x="180" y="461" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" letter-spacing=".4" fill="#20231f">VOICE HELP + GENUINE CAT PARTS</text></svg>

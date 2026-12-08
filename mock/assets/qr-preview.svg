@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="8" fill="white"/>
+  <rect x="8" y="8" width="104" height="104" rx="6" fill="none" stroke="#20231f" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="60" y="65" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#20231f">QR preview</text>
+</svg>
