@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/fixitfirst",
+      "destination": "/fixitfirst/index.html"
+    },
+    {
+      "source": "/fixitfirst/",
+      "destination": "/fixitfirst/index.html"
+    },
+    {
       "source": "/mock/vision",
       "destination": "/mock/vision/index.html"
     },
